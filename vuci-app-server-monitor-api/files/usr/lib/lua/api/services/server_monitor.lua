@@ -14,7 +14,10 @@ function ServerMonitor:GET_TYPE_servers()
 	for _, obj in ipairs(conn:objects()) do
 		local name = obj:match("^openvpn%.(.+)$")
 		if name then
-			servers_names[#servers_names + 1] = name
+			local res = conn:call("openvpn." .. name, "clients", {})
+			if res and res.success then
+					servers_names[#servers_names + 1] = name
+			end
 		end
 	end
 	conn:close()
@@ -35,7 +38,9 @@ function ServerMonitor:GET_TYPE_clients()
 		local name = obj:match("^openvpn%.(.+)$")
 		if name then
 			local res = conn:call("openvpn." .. name, "clients", {})
-			clients[name] = res and res.clients or {}
+			if res and res.success then
+				clients[name] = res.clients
+			end
 		end
 	end
 	conn:close()

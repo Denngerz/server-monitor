@@ -40,7 +40,7 @@ local function disconnect_client(name, cn)
     local s = socket(); s:settimeout(2);
     
     local ok, err = s:connect(path)
-    if not ok then return nil, err end
+    if not ok then s:close(); return nil, err end
 
     s:send("kill " .. cn .. "\n")
 
@@ -54,18 +54,40 @@ local function disconnect_client(name, cn)
     end
 end
 
+local function is_running(name)
+    local res = conn:call("service", "list", { name = "openvpn" })
+    local inst = res and res.openvpn and res.openvpn.instances and res.openvpn.instances[name]
+    return inst and inst.running
+end
+
 local function list_clients(req, name)
+    if not is_running(name) then
+        conn:reply(req, { success = false, error = "server not running" })
+        return
+    end
+
     local clients, err = read_clients(name)
     if not clients then
-    conn:reply(req, { error = err })
+    conn:reply(req, { success = false, error = err })
     else
-    conn:reply(req, { clients = clients })
+    conn:reply(req, { success = true, clients = clients })
     end
 end
 
 local function disconnect_req(req, name, client)
     if not client or client == "" then
         conn:reply(req, { success = false, error = "client name is required" })
+        return
+    end
+
+    local c = uci.cursor()
+    local mgmt = c:get("openvpn", name, "management")
+    if not mgmt then return nil, "management interface not enabled for " .. name end
+    local path, kind = mgmt:match("^(%S+)%s+(%S+)$")
+    if kind ~= "unix" then return nil, "only unix management socket is supported" end
+
+    if not is_running(name) then
+        conn:reply(req, { success = false, error = "server not running" })
         return
     end
 
@@ -82,6 +104,7 @@ conn = ubus.connect()
 
 local function rescan()
     local c = uci.cursor()
+
     c:foreach("openvpn", "openvpn", function(s)
         if s.type == "server" and s.enable == "1" then
             local name = s[".name"]
