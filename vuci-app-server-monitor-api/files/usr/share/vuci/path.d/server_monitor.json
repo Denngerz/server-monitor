@@ -1,0 +1,3 @@
+[
+    { "/server_monitor/{service_group}/{sid}": "services/server_monitor" }
+]

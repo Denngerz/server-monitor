@@ -1,0 +1,15 @@
+{
+  "services/server_monitor": {
+    "description": "server-monitor permissions",
+    "read": {
+      "api": [
+        "/server_monitor/*"
+      ]
+    },
+    "write": {
+      "api": [
+        "/server_monitor/*"
+      ]
+    }
+  }
+}
